@@ -1,0 +1,55 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isUnderSizeLimit(sizeLimit) {
+      return request.resource.size < sizeLimit;
+    }
+
+    // Receipts (tickets escaneados)
+    match /receipts/{userId}/{expenseId}/{fileName} {
+      // Solo el dueño puede leer/escribir sus propios receipts
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow write: if isAuthenticated() &&
+                      isOwner(userId) &&
+                      isImage() &&
+                      isUnderSizeLimit(5 * 1024 * 1024); // 5MB max
+    }
+
+    // User profile pictures
+    match /avatars/{userId}/{fileName} {
+      allow read: if isAuthenticated(); // Cualquier usuario puede ver avatares
+      allow write: if isAuthenticated() &&
+                      isOwner(userId) &&
+                      isImage() &&
+                      isUnderSizeLimit(2 * 1024 * 1024); // 2MB max
+    }
+
+    // Goals images (imágenes de objetivos de ahorro)
+    match /goals/{userId}/{goalId}/{fileName} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow write: if isAuthenticated() &&
+                      isOwner(userId) &&
+                      isImage() &&
+                      isUnderSizeLimit(3 * 1024 * 1024); // 3MB max
+    }
+
+    // Default: deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
